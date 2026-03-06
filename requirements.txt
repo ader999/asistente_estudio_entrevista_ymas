@@ -1,0 +1,7 @@
+google-generativeai
+pynput
+SpeechRecognition
+PyAudio
+python-dotenv
+mss
+Pillow
