@@ -15,22 +15,31 @@ def capture_full_screen() -> Image.Image:
 
 class AreaCaptureOverlay:
     """
-    Crea una ventana de Tkinter transparente a pantalla completa
-    que permite al usuario arrastrar el ratón para seleccionar un área.
+    Crea una ventana de Tkinter a pantalla completa con la captura de la pantalla
+    para que el usuario seleccione el área sin depender de transparencias del OS.
     """
     def __init__(self, callback):
         self.callback = callback
         
+        # Primero tomamos la captura de toda la pantalla para usarla de fondo
+        self.full_screen_img = capture_full_screen()
+        
         self.root = tk.Toplevel()
         # Hacerla a pantalla completa y quitar bordes
         self.root.attributes("-fullscreen", True)
-        self.root.attributes("-alpha", 0.3)  # Opacidad
         self.root.attributes("-topmost", True)
-        self.root.configure(background='black')
         self.root.config(cursor="cross")
 
-        self.canvas = tk.Canvas(self.root, cursor="cross", bg="black", highlightthickness=0)
+        self.canvas = tk.Canvas(self.root, cursor="cross", highlightthickness=0)
         self.canvas.pack(fill="both", expand=True)
+
+        if self.full_screen_img:
+            from PIL import ImageTk
+            self.tk_img = ImageTk.PhotoImage(self.full_screen_img)
+            self.canvas.create_image(0, 0, anchor="nw", image=self.tk_img)
+        else:
+            self.root.configure(background='black')
+            self.root.attributes("-alpha", 0.3)  # Opacidad de fallback
 
         self.start_x = None
         self.start_y = None
@@ -45,7 +54,7 @@ class AreaCaptureOverlay:
         self.start_x = self.canvas.canvasx(event.x)
         self.start_y = self.canvas.canvasy(event.y)
         self.rect = self.canvas.create_rectangle(
-            self.start_x, self.start_y, 1, 1, outline='red', width=2, fill="gray"
+            self.start_x, self.start_y, self.start_x, self.start_y, outline='red', width=2
         )
 
     def on_drag(self, event):
@@ -66,8 +75,13 @@ class AreaCaptureOverlay:
         self.root.destroy()
 
         if abs(x2 - x1) > 10 and abs(y2 - y1) > 10:
-            image = self.capture_area(int(x1), int(y1), int(x2), int(y2))
-            self.callback(image)
+            if hasattr(self, 'full_screen_img') and self.full_screen_img:
+                # Recortamos la captura original 
+                image = self.full_screen_img.crop((int(x1), int(y1), int(x2), int(y2)))
+                self.callback(image)
+            else:
+                image = self.capture_area(int(x1), int(y1), int(x2), int(y2))
+                self.callback(image)
         else:
             self.callback(None)
 

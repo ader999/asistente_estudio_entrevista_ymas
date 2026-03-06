@@ -167,13 +167,56 @@ class InterviewAssistantApp:
                 code_content = block[3:-3]
                 if code_content.startswith('\n'):
                     code_content = code_content[1:]
-                # Try to strip language identifier if it's alphanumeric on first line
+                
+                language = "python"
+                res_content = code_content
                 if '\n' in code_content:
                     first_line, rest = code_content.split('\n', 1)
-                    if not ' ' in first_line.strip():
-                        code_content = rest
-                # Add padding newlines for nicer visual appearance within the background
-                self.chat_area.insert(tk.END, f"\n{code_content.rstrip()}\n", codeblock_tag)
+                    if not ' ' in first_line.strip() and first_line.strip() != '':
+                        language = first_line.strip()
+                        res_content = rest
+                
+                res_content = res_content.rstrip()
+                self.chat_area.insert(tk.END, "\n", codeblock_tag)
+                
+                try:
+                    import pygments
+                    from pygments import lex
+                    from pygments.lexers import get_lexer_by_name
+                    from pygments.styles import get_style_by_name
+                    
+                    try:
+                        lexer = get_lexer_by_name(language)
+                    except pygments.util.ClassNotFound:
+                        lexer = get_lexer_by_name("python")
+                        
+                    style = get_style_by_name("monokai")
+                    
+                    for token_type, val in lex(res_content, lexer):
+                        st = style.style_for_token(token_type)
+                        color = st['color']
+                        if not color:
+                            color = "#f8f8f2"
+                        elif not color.startswith("#"):
+                            color = f"#{color}"
+                            
+                        bold = st['bold']
+                        italic = st['italic']
+                        
+                        tag_name = f"pyg_{color}_{bold}_{italic}"
+                        font_spec = ["Consolas", 11]
+                        if bold:
+                            font_spec.append("bold")
+                        if italic:
+                            font_spec.append("italic")
+                            
+                        self.chat_area.tag_config(tag_name, foreground=color, font=tuple(font_spec))
+                        self.chat_area.tag_raise(tag_name, codeblock_tag)
+                        self.chat_area.insert(tk.END, val, (codeblock_tag, tag_name))
+                except ImportError:
+                    self.chat_area.insert(tk.END, res_content, codeblock_tag)
+                                        
+                self.chat_area.insert(tk.END, "\n", codeblock_tag)
             elif block:
                 # Handle block-level formatting (Headers) + inline formatting
                 self._insert_text_with_headers(block, normal_tag, bold_tag, italic_tag, code_tag, h1_tag, h2_tag, h3_tag)
